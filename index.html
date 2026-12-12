@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <title>رادین برد | کنترلر بلوتوث RadinOS v2.2</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0a0f18;
+      --surface-2: #111827;
+      --border: #1e293b;
+      --accent: #00d2ff;
+      --accent-dim: rgba(0, 210, 255, 0.14);
+      --accent-glow: rgba(0, 210, 255, 0.32);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --green-dim: rgba(16, 185, 129, 0.15);
+      --red: #ef4444;
+      --red-dim: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Vazirmatn, Tahoma, system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #030508; }
+    ::-webkit-scrollbar-thumb { background: #1f2937; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(10, 15, 24, 0.96);
+      border: 1px solid var(--accent);
+      color: #e0f7ff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.9), 0 0 18px var(--accent-glow);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 999;
+      max-width: 92vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Sticky Top Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-weight: 900;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 16px var(--accent-glow);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand-title h1 {
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .version-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(0, 210, 255, 0.45);
+      color: var(--accent);
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .status-pill.connected {
+      background: var(--green-dim);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+    .status-pill.connecting {
+      background: var(--amber-dim);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red);
+    }
+    .status-pill.connected .dot {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+    }
+    .status-pill.connecting .dot {
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      min-height: 38px;
+    }
+    .btn:hover { border-color: var(--accent); color: #fff; }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+      box-shadow: 0 0 16px rgba(0, 210, 255, 0.28);
+    }
+    .btn-primary:hover {
+      background: #33dcff;
+      color: #000;
+    }
+    .btn-outline-accent {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-outline-accent:hover {
+      background: var(--accent);
+      color: #000;
+    }
+    .btn-danger {
+      background: var(--red-dim);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    .btn-danger:hover {
+      background: var(--red);
+      color: #fff;
+    }
+    .hidden { display: none !important; }
+
+    /* Dismissible Tip Banner */
+    .ble-banner {
+      max-width: 1120px;
+      margin: 12px auto 0;
+      padding: 0 16px;
+    }
+    .ble-banner-inner {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: 14px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: #fde68a;
+    }
+    .ble-banner-close {
+      background: none;
+      border: none;
+      color: #fcd34d;
+      font-size: 18px;
+      cursor: pointer;
+      line-height: 1;
+      padding: 2px 6px;
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 16px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Navigation Tabs */
+    .tabs-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 6px;
+      border-radius: 16px;
+    }
+    @media (max-width: 640px) {
+      .tabs-nav {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .tab-btn {
+      font-family: inherit;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.03); }
+    .tab-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+      box-shadow: 0 0 14px rgba(0, 210, 255, 0.16);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .tab-panel.active { display: flex; }
+
+    /* Cards & Inputs */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff;
+    }
+    .muted-note {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .input-text {
+      font-family: inherit;
+      width: 100%;
+      background: #04070c;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 13px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input-text:focus { border-color: var(--accent); }
+
+    /* Filter Pills */
+    .filter-scroll {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .pill-btn {
+      font-family: inherit;
+      flex-shrink: 0;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: #05080f;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill-btn:hover { border-color: #334155; color: #fff; }
+    .pill-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+    }
+
+    /* Quick Bar */
+    .quick-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .flex-1 { flex: 1; min-width: 180px; }
+
+    /* Cards Grid (Effects & Games) */
+    .grid-items {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 480px) {
+      .grid-items {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .item-card {
+      background: #060a12;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+    .item-card:hover {
+      border-color: #384963;
+      transform: translateY(-1px);
+    }
+    .item-card.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      box-shadow: 0 0 18px rgba(0, 210, 255, 0.2);
+    }
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .id-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 7px;
+      background: #131c2b;
+      color: var(--accent);
+    }
+    .item-card.active .id-badge {
+      background: var(--accent);
+      color: #000;
+    }
+    .fav-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 16px;
+      color: #475569;
+      line-height: 1;
+      padding: 2px;
+    }
+    .fav-btn.on { color: var(--amber); }
+    .item-fa {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-en {
+      font-size: 10.5px;
+      color: var(--muted);
+      direction: ltr;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Notice Box */
+    .notice-box {
+      background: var(--accent-dim);
+      border: 1px solid rgba(0, 210, 255, 0.35);
+      border-radius: 13px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #cffafe;
+    }
+
+    /* Text & Clock Tab */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .live-clock-display {
+      font-size: 36px;
+      font-weight: 900;
+      color: var(--accent);
+      text-align: center;
+      letter-spacing: 3px;
+      padding: 14px 0;
+      text-shadow: 0 0 20px var(--accent-glow);
+      direction: ltr;
+    }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 10px;
+    }
+    .chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 9px;
+      background: #060a12;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Range & Switches */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 99px;
+      background: #1e293b;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #000;
+      box-shadow: 0 0 10px var(--accent);
+      cursor: pointer;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      gap: 12px;
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-label strong { display: block; font-size: 13px; color: #fff; }
+    .setting-label span { font-size: 11px; color: var(--muted); }
+
+    /* Toggle Switch */
+    .toggle {
+      position: relative;
+      width: 48px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #1e293b;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.2s;
+      border: 1px solid #334155;
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #94a3b8;
+      transition: 0.2s;
+    }
+    .toggle input:checked + .toggle-slider {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+    }
+    .toggle input:checked + .toggle-slider::before {
+      transform: translateX(22px);
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* BLE Console Log */
+    .console-box {
+      background: #030509;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      height: 170px;
+      overflow-y: auto;
+      font-size: 11.5px;
+      direction: ltr;
+      text-align: left;
+    }
+    .log-line {
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+      word-break: break-all;
+    }
+    .log-tx { color: var(--accent); font-weight: 700; }
+    .log-off { color: var(--amber); font-weight: 700; }
+    .log-sys { color: var(--green); font-weight: 700; }
+    .log-err { color: var(--red); font-weight: 700; }
+
+    /* Pinout Table */
+    table.hw-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.hw-table th, table.hw-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+    table.hw-table th {
+      color: var(--accent);
+      font-size: 11.5px;
+      background: #05080f;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toast -->
+  <div id="toast">پیام</div>
+
+  <!-- Sticky Top Header -->
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon mono">RB</div>
+        <div class="brand-title">
+          <h1>رادین برد</h1>
+          <span class="version-badge mono">RadinOS v2.2</span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div id="statusPill" class="status-pill">
+          <span class="dot"></span>
+          <span id="statusText">قطع</span>
+        </div>
+
+        <button id="quickSyncBtn" class="btn btn-outline-accent hidden" onclick="syncClock()" title="همگام‌سازی ساعت دستگاه با گوشی">
+          <span>🕒</span>
+          <span>همگام‌سازی ساعت</span>
+        </button>
+
+        <button id="connectBtn" class="btn btn-primary" onclick="handleConnectClick()">
+          <span>📡</span>
+          <span id="connectBtnText">اتصال به رادین برد</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Web Bluetooth Requirement Banner (Shown if !navigator.bluetooth) -->
+  <div id="bleWarningBanner" class="ble-banner hidden">
+    <div class="ble-banner-inner">
+      <div>
+        <strong>توجه برای اتصال واقعی بلوتوث (Web Bluetooth):</strong>
+        مرورگر فعلی از Web Bluetooth پشتیبانی نمی‌کند یا صفحه روی آدرس امن باز نشده است. برای اتصال به <strong>RadinBoard</strong>، این فایل را در مرورگر <strong>Google Chrome</strong> روی آدرس <strong>HTTPS</strong> (مثلاً GitHub Pages) یا <strong>localhost</strong> باز کنید و در اندروید، <strong>بلوتوث و مکان‌یاب (Location)</strong> گوشی را روشن نگه دارید.
+      </div>
+      <button class="ble-banner-close" onclick="this.closest('.ble-banner').classList.add('hidden')" aria-label="بستن">×</button>
+    </div>
+  </div>
+
+  <!-- Main Dashboard -->
+  <main>
+    <!-- 4 Navigation Tabs -->
+    <nav class="tabs-nav">
+      <button class="tab-btn active" onclick="switchTab(0, this)">✨ ۱۰۰ افکت زنده</button>
+      <button class="tab-btn" onclick="switchTab(1, this)">🎮 ۳۰ بازی آرکید</button>
+      <button class="tab-btn" onclick="switchTab(2, this)">💬 متن و ساعت</button>
+      <button class="tab-btn" onclick="switchTab(3, this)">⚙️ تنظیمات و اتصال</button>
+    </nav>
+
+    <!-- ================= TAB 1: 100 LIVE EFFECTS ================= -->
+    <section id="tab-0" class="tab-panel active">
+      <div class="card">
+        <div class="quick-bar" style="margin-bottom: 12px;">
+          <input id="effectSearch" class="input-text flex-1" type="text" placeholder="جستجو در ۱۰۰ افکت (نام فارسی، انگلیسی یا شماره 0 تا 99)..." oninput="renderEffects()" />
+          <button class="btn" onclick="stepEffect(-1)">⏭ قبلی</button>
+          <button class="btn btn-outline-accent" onclick="randomEffect()">🎲 تصادفی</button>
+          <button class="btn" onclick="stepEffect(1)">بعدی ⏮</button>
+        </div>
+
+        <div id="catPills" class="filter-scroll"></div>
+      </div>
+
+      <div id="effectsGrid" class="grid-items"></div>
+    </section>
+
+    <!-- ================= TAB 2: 30 ARCADE GAMES ================= -->
+    <section id="tab-1" class="tab-panel">
+      <div class="notice-box">
+        🕹️ <strong>نکته مهم:</strong> برای خروج اضطراری وسط بازی روی دستگاه، دکمه‌های <strong>بالا و پایین (UP + DOWN)</strong> را هم‌زمان نیم ثانیه نگه دارید.
+      </div>
+
+      <div class="card">
+        <input id="gameSearch" class="input-text" type="text" placeholder="جستجو در ۳۰ بازی آرکید (نام فارسی، انگلیسی یا شماره)..." oninput="renderGames()" />
+      </div>
+
+      <div id="gamesGrid" class="grid-items"></div>
+    </section>
+
+    <!-- ================= TAB 3: TEXT & CLOCK ================= -->
+    <section id="tab-2" class="tab-panel">
+      <div class="grid-2">
+        <!-- Custom Scrolling Text -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">💬 ارسال متن متحرک روی نمایشگر</h2>
+            <span id="charCounter" class="mono muted-note">11 / 60</span>
+          </div>
+          <p class="muted-note" style="margin-bottom: 10px;">
+            فونت نمایشگر OLED از حروف انگلیسی، اعداد و نمادهای ASCII پشتیبانی می‌کند (حداکثر ۶۰ کاراکتر).
+          </p>
+          <input id="customTextInput" class="input-text mono" dir="ltr" type="text" maxlength="60" value="RADIN BOARD" placeholder="Type English text..." oninput="updateCharCounter()" />
+
+          <div class="chip-row">
+            <button class="chip" onclick="useTextPreset('RADIN BOARD')">RADIN BOARD</button>
+            <button class="chip" onclick="useTextPreset('BUSY')">BUSY</button>
+            <button class="chip" onclick="useTextPreset('ONLINE')">ONLINE</button>
+            <button class="chip" onclick="useTextPreset('DO NOT DISTURB')">DO NOT DISTURB</button>
+            <button class="chip" onclick="useTextPreset('HELLO!')">HELLO!</button>
+            <button class="chip" onclick="useTextPreset('CHARGING')">CHARGING</button>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <button class="btn btn-primary" style="width: 100%;" onclick="sendCustomText()">📡 ارسال روی نمایشگر (0xB0)</button>
+          </div>
+        </div>
+
+        <!-- Live Clock & Sync -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">🕒 ساعت زنده و همگام‌سازی</h2>
+            <span class="mono muted-note">CMD: 0xD0</span>
+          </div>
+          <div id="liveClock" class="live-clock-display mono">00:00:00</div>
+          <button class="btn btn-primary" style="width: 100%; margin-bottom: 10px;" onclick="syncClock()">
+            🕒 همگام‌سازی ساعت دستگاه با گوشی
+          </button>
+          <div class="quick-bar">
+            <button class="btn" style="flex: 1;" onclick="sendEffect(80)">ساعت دیجیتال (#80)</button>
+            <button class="btn" style="flex: 1;" onclick="sendEffect(81)">ساعت آنالوگ (#81)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: SETTINGS, LOG & PINOUT ================= -->
+    <section id="tab-3" class="tab-panel">
+      <div class="grid-2">
+        <!-- Hardware Settings -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">⚙️ تنظیمات نمایشگر و صدا</h2>
+            <span class="mono muted-note">CMD: 0xC0</span>
+          </div>
+
+          <div style="margin-bottom: 14px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+              <span>روشنایی صفحه (Brightness)</span>
+              <span id="brightVal" class="mono" style="color:var(--accent);font-weight:800;">255 (100%)</span>
+            </div>
+            <input id="brightSlider" type="range" min="64" max="255" step="1" value="255" oninput="onBrightnessSlider(this.value)" />
+            <div class="quick-bar" style="margin-top: 8px;">
+              <button class="btn" style="flex:1;padding:6px;" onclick="setBrightnessPreset(64)">25%</button>
+              <button class="btn" style="flex:1;padding:6px;" onclick="setBrightnessPreset(128)">50%</button>
+              <button class="btn" style="flex:1;padding:6px;" onclick="setBrightnessPreset(192)">75%</button>
+              <button class="btn" style="flex:1;padding:6px;" onclick="setBrightnessPreset(255)">100%</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>معکوس‌سازی رنگ OLED (Invert)</strong>
+              <span>تبدیل پس‌زمینه مشکی به آبی روشن</span>
+            </div>
+            <label class="toggle">
+              <input id="swInvert" type="checkbox" onchange="sendSetting(1, this.checked ? 1 : 0, 'Invert OLED')" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>چرخش ۱۸۰ درجه صفحه (Flip 180°)</strong>
+              <span>وارونه کردن جهت نمایشگر</span>
+            </div>
+            <label class="toggle">
+              <input id="swFlip" type="checkbox" onchange="sendSetting(2, this.checked ? 1 : 0, 'Flip 180°')" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>صدای بیزر (Buzzer Sound)</strong>
+              <span>فعال یا بی‌صدا کردن بوق دکمه‌ها و بازی‌ها</span>
+            </div>
+            <label class="toggle">
+              <input id="swSound" type="checkbox" checked onchange="sendSetting(3, this.checked ? 1 : 0, 'Buzzer Sound')" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>جستجوی همه دستگاه‌های BLE</strong>
+              <span>در صورت پیدا نشدن نام RadinBoard فعال کنید</span>
+            </div>
+            <label class="toggle">
+              <input id="swAcceptAll" type="checkbox" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Live BLE Packet Console -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">📟 کنسول بسته‌های بلوتوث (BLE Log)</h2>
+            <button class="btn" style="padding:5px 10px;min-height:30px;font-size:11px;" onclick="clearBleLog()">پاک کردن</button>
+          </div>
+          <div id="bleConsole" class="console-box mono">
+            <div class="log-line"><span class="log-sys">[SYS]</span> RadinOS v2.2 Controller Ready. Service: 4fafc201...914b</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Final ESP32-C3 2-Port Pinout Reference -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">🔌 جدول پین‌اوت نهایی (ESP32-C3 Mini دو پورت)</h2>
+          <span class="mono muted-note">RadinOS_v2.2.txt</span>
+        </div>
+        <div style="overflow-x: auto;">
+          <table class="hw-table">
+            <thead>
+              <tr>
+                <th>قطعه سخت‌افزاری</th>
+                <th>پایه روی قطعه</th>
+                <th>پایه روی ESP32-C3</th>
+                <th>توضیحات</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>نمایشگر OLED 0.96" I2C</strong></td>
+                <td class="mono" dir="ltr">SDA / SCL</td>
+                <td class="mono" dir="ltr" style="color:var(--accent);font-weight:800;">GPIO 1 / GPIO 0</td>
+                <td>تغذیه به 3.3V و GND (آدرس 0x3C)</td>
+              </tr>
+              <tr>
+                <td><strong>دکمه‌های جهت (D-Pad)</strong></td>
+                <td class="mono" dir="ltr">UP / DN / LT / RT</td>
+                <td class="mono" dir="ltr">GPIO 4 / 5 / 6 / 7</td>
+                <td>INPUT_PULLUP (سر دیگر به GND)</td>
+              </tr>
+              <tr>
+                <td><strong>دکمه وسط (OK)</strong></td>
+                <td class="mono" dir="ltr">Center Tactile</td>
+                <td class="mono" dir="ltr">GPIO 10</td>
+                <td>سر دیگر به GND (نگه‌داشتن ۰.۷ث = منو)</td>
+              </tr>
+              <tr>
+                <td><strong>بیزر پسیو (اختیاری)</strong></td>
+                <td class="mono" dir="ltr">+ / -</td>
+                <td class="mono" dir="ltr">GPIO 3 / GND</td>
+                <td>افکت صوتی غیربلاک‌کننده</td>
+              </tr>
+              <tr>
+                <td><strong>مدار شارژ و پاور</strong></td>
+                <td class="mono" dir="ltr">TP4056 OUT+ → SS12F15G5</td>
+                <td class="mono" dir="ltr">5V / VIN &amp; GND</td>
+                <td>حتماً از ماژول TP4056 محافظ‌دار (DW01A) استفاده شود</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. EXACT BLE PROTOCOL CONSTANTS (RadinOS v2.2)
+  // =========================================================================
+  const SERVICE_UUID = '4fafc201-1fb5-459e-8fcc-c5c9c331914b';
+  const CHAR_RX_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a8';
+  const CHAR_TX_UUID = 'beb5483e-36e1-4688-b7f5-ea07361b26a9';
+
+  let bleDevice = null;
+  let bleRxChar = null;
+  let bleConnected = false;
+
+  // =========================================================================
+  // 2. DATA CATALOGS: 100 EFFECTS & 30 GAMES
+  // =========================================================================
+  const CATEGORIES = [
+    { id: 0, fa: 'احساسات پایه', icon: '👀' },
+    { id: 1, fa: 'چشم‌های فانتزی', icon: '🎭' },
+    { id: 2, fa: 'هکر و سایبرپانک', icon: '🕶️' },
+    { id: 3, fa: 'ذرات و طبیعت', icon: '⚡' },
+    { id: 4, fa: 'هندسه و اپتیکال', icon: '🔷' },
+    { id: 5, fa: 'اکولایزر و ریتم', icon: '🎵' },
+    { id: 6, fa: 'رترو و گیمینگ', icon: '👾' },
+    { id: 7, fa: 'متن و نمادها', icon: '💬' },
+    { id: 8, fa: 'ساعت و اسکرین‌سیور', icon: '⏱️' },
+    { id: 9, fa: 'هوشمند و ترکیبی', icon: '🤖' }
+  ];
+
+  const EFFECTS = [
+    {id:0,cat:0,fa:'عادی',en:'Normal'},{id:1,cat:0,fa:'خوشحال',en:'Happy'},{id:2,cat:0,fa:'عصبانی',en:'Angry'},{id:3,cat:0,fa:'ناراحت',en:'Sad'},{id:4,cat:0,fa:'متعجب',en:'Surprised'},
+    {id:5,cat:0,fa:'خواب‌آلود',en:'Sleepy'},{id:6,cat:0,fa:'چشمک',en:'Wink'},{id:7,cat:0,fa:'خجالتی',en:'Shy'},{id:8,cat:0,fa:'مشکوک',en:'Suspicious'},{id:9,cat:0,fa:'ذوق‌زده',en:'Excited'},
+    {id:10,cat:1,fa:'قلبی',en:'Heart Eyes'},{id:11,cat:1,fa:'ستاره‌ای',en:'Star Eyes'},{id:12,cat:1,fa:'دلاری ($)',en:'Dollar $'},{id:13,cat:1,fa:'چشم گربه',en:'Cat Slit'},{id:14,cat:1,fa:'ربات',en:'Robot Visor'},
+    {id:15,cat:1,fa:'نینجا',en:'Ninja'},{id:16,cat:1,fa:'عینکی',en:'Glasses'},{id:17,cat:1,fa:'دزد دریایی',en:'Pirate'},{id:18,cat:1,fa:'آدم‌فضایی',en:'Alien'},{id:19,cat:1,fa:'هیپنوتیزم',en:'Hypno Eyes'},
+    {id:20,cat:2,fa:'باران ماتریکس',en:'Matrix Rain'},{id:21,cat:2,fa:'گلیچ',en:'Glitch Bars'},{id:22,cat:2,fa:'اسکنر لیزری',en:'Laser Scan'},{id:23,cat:2,fa:'جریان باینری',en:'Binary'},{id:24,cat:2,fa:'رادار',en:'Radar'},
+    {id:25,cat:2,fa:'خطای BSOD',en:'BSOD 0xC3'},{id:26,cat:2,fa:'ترمینال',en:'Terminal'},{id:27,cat:2,fa:'چشم سایبورگ',en:'Cyborg Eye'},{id:28,cat:2,fa:'قفل امنیتی',en:'Sec Lock'},{id:29,cat:2,fa:'رمزگشایی',en:'Decrypting'},
+    {id:30,cat:3,fa:'باران',en:'Rain'},{id:31,cat:3,fa:'برف',en:'Snow'},{id:32,cat:3,fa:'آتش',en:'Fire'},{id:33,cat:3,fa:'رعدوبرق',en:'Lightning'},{id:34,cat:3,fa:'ستاره Warp',en:'Warp Stars'},
+    {id:35,cat:3,fa:'حباب',en:'Bubbles'},{id:36,cat:3,fa:'امواج دریا',en:'Ocean Waves'},{id:37,cat:3,fa:'جرقه',en:'Sparks'},{id:38,cat:3,fa:'باد و برگ',en:'Wind Leaves'},{id:39,cat:3,fa:'خورشید و ماه',en:'Sun & Moon'},
+    {id:40,cat:4,fa:'مکعب سه‌بعدی',en:'3D Cube'},{id:41,cat:4,fa:'تونل بی‌نهایت',en:'Tunnel'},{id:42,cat:4,fa:'موج سینوسی',en:'Sine Wave'},{id:43,cat:4,fa:'مارپیچ',en:'Spiral'},{id:44,cat:4,fa:'شبکه پرسپکتیو',en:'Grid'},
+    {id:45,cat:4,fa:'منشور مثلثی',en:'Prism'},{id:46,cat:4,fa:'ذرات مداری',en:'Orbit Nodes'},{id:47,cat:4,fa:'دایره‌های هم‌مرکز',en:'Ripples'},{id:48,cat:4,fa:'پالس رادیویی',en:'Radio Pulse'},{id:49,cat:4,fa:'اسکن خطی',en:'Line Scan'},
+    {id:50,cat:5,fa:'اکولایزر ۱۰ باندی',en:'10-Band EQ'},{id:51,cat:5,fa:'موج صوتی',en:'Waveform'},{id:52,cat:5,fa:'نوار قلب EKG',en:'EKG Line'},{id:53,cat:5,fa:'پالس بیس',en:'Bass Pulse'},{id:54,cat:5,fa:'طیف دایره‌ای',en:'Circle Spec'},
+    {id:55,cat:5,fa:'بارگراف دوطرفه',en:'Dual Bars'},{id:56,cat:5,fa:'دیسکو پیکسلی',en:'Pixel Disco'},{id:57,cat:5,fa:'لیساژو',en:'Lissajous'},{id:58,cat:5,fa:'تپش قلب',en:'Heartbeat'},{id:59,cat:5,fa:'کادر استروب',en:'Strobe'},
+    {id:60,cat:6,fa:'پک‌من',en:'Pac-Man'},{id:61,cat:6,fa:'روح پیکسلی',en:'Ghost'},{id:62,cat:6,fa:'سفینه فضایی',en:'Spaceship'},{id:63,cat:6,fa:'قلب ۸بیتی',en:'8-Bit Heart'},{id:64,cat:6,fa:'جمجمه',en:'Skull'},
+    {id:65,cat:6,fa:'الماس',en:'Diamond'},{id:66,cat:6,fa:'تاج',en:'Crown'},{id:67,cat:6,fa:'انفجار',en:'Explosion'},{id:68,cat:6,fa:'لودینگ',en:'Loading'},{id:69,cat:6,fa:'گیم‌اوور',en:'Game Over'},
+    {id:70,cat:7,fa:'لوگو رادین برد',en:'RADIN BOARD'},{id:71,cat:7,fa:'مشغول (BUSY)',en:'BUSY'},{id:72,cat:7,fa:'آنلاین',en:'ONLINE'},{id:73,cat:7,fa:'علامت سوال',en:'?'},{id:74,cat:7,fa:'هشدار !',en:'!'},
+    {id:75,cat:7,fa:'اضطراری SOS',en:'S.O.S'},{id:76,cat:7,fa:'تایید OK',en:'OK!'},{id:77,cat:7,fa:'ضربدر X',en:'X'},{id:78,cat:7,fa:'باتری کم',en:'LOW BAT'},{id:79,cat:7,fa:'خوش‌آمدگویی',en:'WELCOME'},
+    {id:80,cat:8,fa:'ساعت دیجیتال',en:'Digital Clock'},{id:81,cat:8,fa:'ساعت آنالوگ',en:'Analog Clock'},{id:82,cat:8,fa:'زمان روشن بودن',en:'Uptime'},{id:83,cat:8,fa:'شمارش معکوس',en:'Countdown'},{id:84,cat:8,fa:'ساعت شنی',en:'Hourglass'},
+    {id:85,cat:8,fa:'پاندول',en:'Pendulum'},{id:86,cat:8,fa:'لوگو DVD',en:'DVD Bounce'},{id:87,cat:8,fa:'سلول خودکار',en:'Automata'},{id:88,cat:8,fa:'برفک تلویزیون',en:'TV Static'},{id:89,cat:8,fa:'ساعت شب',en:'Night Clock'},
+    {id:90,cat:9,fa:'چرخش تصادفی',en:'Auto Shuffle'},{id:91,cat:9,fa:'چرخه احساسات',en:'Mood Cycle'},{id:92,cat:9,fa:'حالت پارتی',en:'Party Mode'},{id:93,cat:9,fa:'تنفس آرام',en:'Study Calm'},{id:94,cat:9,fa:'رادار نگهبان',en:'Guardian'},
+    {id:95,cat:9,fa:'خواب عمیق',en:'Deep Sleep'},{id:96,cat:9,fa:'انیمیشن شارژ',en:'Charging'},{id:97,cat:9,fa:'واکنش به دکمه',en:'Btn Reactive'},{id:98,cat:9,fa:'نمایشگاهی',en:'Demo Reel'},{id:99,cat:9,fa:'حالت مخفی',en:'Minimal'}
+  ];
+
+  const GAMES = [
+    {id:0,fa:'دایناسور کروم',en:'Chrome Dino'},{id:1,fa:'دونده سایبری',en:'Cyber Dash'},{id:2,fa:'وارونگی جاذبه',en:'Gravity Flip'},
+    {id:3,fa:'تانک آرنا',en:'R.Tank Arena'},{id:4,fa:'برجک ۳۶۰',en:'Turret 360'},{id:5,fa:'دوئل باس',en:'Boss Duel'},
+    {id:6,fa:'مهاجمان فضایی',en:'Space Invader'},{id:7,fa:'فرار شهاب‌سنگ',en:'Asteroid Run'},{id:8,fa:'موج گالاگا',en:'Galaga Wave'},
+    {id:9,fa:'مار کلاسیک',en:'Classic Snake'},{id:10,fa:'مار توربو',en:'Turbo Snake'},{id:11,fa:'موتور ترون',en:'Tron Bike'},
+    {id:12,fa:'پونگ رترو',en:'Retro Pong'},{id:13,fa:'آجرشکن',en:'Breakout'},{id:14,fa:'اسکواش دیواری',en:'Wall Squash'},
+    {id:15,fa:'پرنده پیکسلی',en:'Flappy Pixel'},{id:16,fa:'غار جت‌پک',en:'Jet Cave'},{id:17,fa:'تونل هلیکوپتر',en:'Heli Tunnel'},
+    {id:18,fa:'ماشین بزرگراه',en:'Highway Car'},{id:19,fa:'جاخالی شهاب',en:'Meteor Dodge'},{id:20,fa:'شبکه لیزری',en:'Laser Grid'},
+    {id:21,fa:'سکه جمع‌کن',en:'Coin Catch'},{id:22,fa:'ضربه پیکسلی',en:'Whack Pixel'},{id:23,fa:'تک‌تیرانداز',en:'Sniper Shot'},
+    {id:24,fa:'سایمون / ریتم',en:'Simon Says'},{id:25,fa:'واکنش سریع',en:'Quick Draw'},{id:26,fa:'ریتم جهت‌ها',en:'Arrow Rhythm'},
+    {id:27,fa:'فرار از هزارتو',en:'Maze Escape'},{id:28,fa:'برج بلوک',en:'Stack Tower'},{id:29,fa:'طناب‌کشی',en:'Tug of War'}
+  ];
+
+  // =========================================================================
+  // 3. UI STATE & PERSISTENCE
+  // =========================================================================
+  const FAV_KEY = 'radin_ble_favs_v22';
+  let favorites = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || '[]'));
+  let activeCat = 'ALL';
+  let currentEffectId = 0;
+  let currentGameId = -1;
+  let brightDebounce = null;
+
+  // =========================================================================
+  // 4. TOAST & BLE PACKET CONSOLE
+  // =========================================================================
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+  }
+
+  function addLog(tag, cssClass, text) {
+    const box = document.getElementById('bleConsole');
+    const div = document.createElement('div');
+    div.className = 'log-line';
+    const ts = new Date().toLocaleTimeString('en-GB');
+    div.innerHTML = `<span style="color:#64748b">[${ts}]</span> <span class="${cssClass}">[${tag}]</span> ${text}`;
+    box.prepend(div);
+    if (box.children.length > 60) box.lastChild.remove();
+  }
+
+  window.clearBleLog = () => {
+    document.getElementById('bleConsole').innerHTML = '';
+    addLog('SYS', 'log-sys', 'Console cleared.');
+  };
+
+  // =========================================================================
+  // 5. WEB BLUETOOTH CONNECTION & PACKET SENDER
+  // =========================================================================
+  function setConnectionUI(state) {
+    const pill = document.getElementById('statusPill');
+    const txt = document.getElementById('statusText');
+    const btn = document.getElementById('connectBtn');
+    const btnTxt = document.getElementById('connectBtnText');
+    const syncBtn = document.getElementById('quickSyncBtn');
+
+    pill.classList.remove('connected', 'connecting');
+    btn.classList.remove('btn-primary', 'btn-danger');
+
+    if (state === 'connected') {
+      pill.classList.add('connected');
+      txt.textContent = 'متصل به RadinBoard';
+      btn.classList.add('btn-danger');
+      btnTxt.textContent = 'قطع اتصال';
+      syncBtn.classList.remove('hidden');
+    } else if (state === 'connecting') {
+      pill.classList.add('connecting');
+      txt.textContent = 'در حال اتصال...';
+      btn.classList.add('btn-primary');
+      btnTxt.textContent = 'در حال جستجو...';
+      syncBtn.classList.add('hidden');
+    } else {
+      txt.textContent = 'قطع';
+      btn.classList.add('btn-primary');
+      btnTxt.textContent = 'اتصال به رادین برد';
+      syncBtn.classList.add('hidden');
+    }
+  }
+
+  window.handleConnectClick = async () => {
+    if (bleConnected && bleDevice && bleDevice.gatt.connected) {
+      bleDevice.gatt.disconnect();
+      return;
+    }
+
+    if (!navigator.bluetooth) {
+      showToast('مرورگر از Web Bluetooth پشتیبانی نمی‌کند (کروم روی HTTPS لازم است)');
+      document.getElementById('bleWarningBanner').classList.remove('hidden');
+      return;
+    }
+
+    try {
+      setConnectionUI('connecting');
+      const acceptAll = document.getElementById('swAcceptAll').checked;
+      const options = acceptAll
+        ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID] }
+        : { filters: [{ namePrefix: 'Radin' }], optionalServices: [SERVICE_UUID] };
+
+      bleDevice = await navigator.bluetooth.requestDevice(options);
+      bleDevice.addEventListener('gattserverdisconnected', () => {
+        bleConnected = false;
+        bleRxChar = null;
+        setConnectionUI('disconnected');
+        addLog('SYS', 'log-err', 'Disconnected from RadinBoard.');
+        showToast('اتصال بلوتوث قطع شد');
+      });
+
+      const server = await bleDevice.gatt.connect();
+      const service = await server.getPrimaryService(SERVICE_UUID);
+      bleRxChar = await service.getCharacteristic(CHAR_RX_UUID);
+
+      // Optional TX notifications listener
+      try {
+        const txChar = await service.getCharacteristic(CHAR_TX_UUID);
+        await txChar.startNotifications();
+        txChar.addEventListener('characteristicvaluechanged', (ev) => {
+          const arr = Array.from(new Uint8Array(ev.target.value.buffer));
+          const hex = arr.map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+          addLog('RX', 'log-sys', hex);
+        });
+      } catch (e) {}
+
+      bleConnected = true;
+      setConnectionUI('connected');
+      addLog('SYS', 'log-sys', `Connected to ${bleDevice.name || 'RadinBoard'}`);
+      showToast('اتصال به رادین برد برقرار شد!');
+    } catch (err) {
+      setConnectionUI('disconnected');
+      if (err && err.name !== 'NotFoundError') {
+        addLog('ERR', 'log-err', err.message || String(err));
+      }
+      showToast('اتصال انجام نشد');
+    }
+  };
+
+  async function writeBlePacket(bytes, desc) {
+    const payload = new Uint8Array(bytes);
+    const hex = Array.from(payload).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+
+    if (!bleConnected || !bleRxChar) {
+      addLog('OFFLINE', 'log-off', `${hex} — ${desc}`);
+      showToast('ابتدا به رادین برد متصل شوید');
+      return false;
+    }
+
+    try {
+      if (typeof bleRxChar.writeValueWithoutResponse === 'function') {
+        await bleRxChar.writeValueWithoutResponse(payload);
+      } else {
+        await bleRxChar.writeValue(payload);
+      }
+      addLog('TX', 'log-tx', `${hex} — ${desc}`);
+      return true;
+    } catch (err) {
+      // Fallback to writeValue if writeValueWithoutResponse fails
+      try {
+        await bleRxChar.writeValue(payload);
+        addLog('TX', 'log-tx', `${hex} — ${desc}`);
+        return true;
+      } catch (err2) {
+        addLog('ERR', 'log-err', `Write failed (${hex}): ${err2.message}`);
+        showToast('خطا در ارسال دستور به دستگاه');
+        return false;
+      }
+    }
+  }
+
+  // =========================================================================
+  // 6. TABS NAVIGATION
+  // =========================================================================
+  window.switchTab = (idx, btn) => {
+    document.querySelectorAll('.tab-panel').forEach((p, i) => p.classList.toggle('active', i === idx));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  };
+
+  // =========================================================================
+  // 7. TAB 1: 100 EFFECTS
+  // =========================================================================
+  window.sendEffect = (id) => {
+    currentEffectId = ((id % 100) + 100) % 100;
+    const eff = EFFECTS[currentEffectId];
+    renderEffects();
+    writeBlePacket([currentEffectId], `Effect #${currentEffectId} (${eff.en})`);
+  };
+
+  window.stepEffect = (delta) => sendEffect(currentEffectId + delta);
+  window.randomEffect = () => sendEffect(Math.floor(Math.random() * 100));
+
+  window.setCategory = (cat) => {
+    activeCat = cat;
+    renderCategoryPills();
+    renderEffects();
+  };
+
+  window.toggleFavorite = (id, ev) => {
+    ev.stopPropagation();
+    if (favorites.has(id)) favorites.delete(id);
+    else favorites.add(id);
+    localStorage.setItem(FAV_KEY, JSON.stringify([...favorites]));
+    renderCategoryPills();
+    renderEffects();
+  };
+
+  function renderCategoryPills() {
+    const el = document.getElementById('catPills');
+    let html = `<button class="pill-btn ${activeCat === 'ALL' ? 'active' : ''}" onclick="setCategory('ALL')">همه (۱۰۰)</button>`;
+    html += `<button class="pill-btn ${activeCat === 'FAV' ? 'active' : ''}" onclick="setCategory('FAV')">★ علاقه‌مندی‌ها (${favorites.size})</button>`;
+    CATEGORIES.forEach(c => {
+      html += `<button class="pill-btn ${activeCat === c.id ? 'active' : ''}" onclick="setCategory(${c.id})">${c.icon} ${c.fa}</button>`;
+    });
+    el.innerHTML = html;
+  }
+
+  window.renderEffects = () => {
+    const q = (document.getElementById('effectSearch').value || '').trim().toLowerCase();
+    const list = EFFECTS.filter(e => {
+      if (activeCat === 'FAV' && !favorites.has(e.id)) return false;
+      if (typeof activeCat === 'number' && e.cat !== activeCat) return false;
+      if (!q) return true;
+      return e.fa.includes(q) || e.en.toLowerCase().includes(q) || String(e.id) === q;
+    });
+
+    document.getElementById('effectsGrid').innerHTML = list.map(e => `
+      <div class="item-card ${currentEffectId === e.id ? 'active' : ''}" onclick="sendEffect(${e.id})">
+        <div class="item-top">
+          <span class="id-badge mono">#${String(e.id).padStart(2, '0')}</span>
+          <button class="fav-btn ${favorites.has(e.id) ? 'on' : ''}" onclick="toggleFavorite(${e.id}, event)" aria-label="علاقه‌مندی">★</button>
+        </div>
+        <div>
+          <div class="item-fa">${e.fa}</div>
+          <div class="item-en mono">${e.en}</div>
+        </div>
+      </div>
+    `).join('');
+  };
+
+  // =========================================================================
+  // 8. TAB 2: 30 GAMES
+  // =========================================================================
+  window.launchGame = (id) => {
+    currentGameId = id;
+    const g = GAMES[id];
+    renderGames();
+    writeBlePacket([0xA0, id], `Launch Game #${id + 1} (${g.en})`);
+  };
+
+  window.renderGames = () => {
+    const q = (document.getElementById('gameSearch').value || '').trim().toLowerCase();
+    const list = GAMES.filter(g => {
+      if (!q) return true;
+      return g.fa.includes(q) || g.en.toLowerCase().includes(q) || String(g.id + 1) === q;
+    });
+
+    document.getElementById('gamesGrid').innerHTML = list.map(g => `
+      <div class="item-card ${currentGameId === g.id ? 'active' : ''}" onclick="launchGame(${g.id})">
+        <div class="item-top">
+          <span class="id-badge mono">G${String(g.id + 1).padStart(2, '0')}</span>
+          <span style="font-size:12px;">🎮</span>
+        </div>
+        <div>
+          <div class="item-fa">${g.fa}</div>
+          <div class="item-en mono">${g.en}</div>
+        </div>
+      </div>
+    `).join('');
+  };
+
+  // =========================================================================
+  // 9. TAB 3: CUSTOM TEXT & CLOCK
+  // =========================================================================
+  window.updateCharCounter = () => {
+    const inp = document.getElementById('customTextInput');
+    document.getElementById('charCounter').textContent = `${inp.value.length} / 60`;
+  };
+
+  window.useTextPreset = (txt) => {
+    const inp = document.getElementById('customTextInput');
+    inp.value = txt;
+    updateCharCounter();
+    sendCustomText();
+  };
+
+  window.sendCustomText = () => {
+    const raw = (document.getElementById('customTextInput').value || '').trim().slice(0, 60);
+    if (!raw) {
+      showToast('لطفاً یک متن انگلیسی وارد کنید');
+      return;
+    }
+    const asciiBytes = [];
+    for (let i = 0; i < raw.length; i++) {
+      const code = raw.charCodeAt(i);
+      asciiBytes.push(code >= 32 && code <= 126 ? code : 32);
+    }
+    writeBlePacket([0xB0, ...asciiBytes], `Custom Text: "${raw}"`);
+  };
+
+  window.syncClock = () => {
+    const now = new Date();
+    const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+    writeBlePacket([0xD0, h, m, s], `Sync Clock ${now.toLocaleTimeString('en-GB')}`).then(ok => {
+      if (ok) showToast('ساعت دستگاه همگام‌سازی شد');
+    });
+  };
+
+  function startLiveClock() {
+    const el = document.getElementById('liveClock');
+    const tick = () => { el.textContent = new Date().toLocaleTimeString('en-GB'); };
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  // =========================================================================
+  // 10. TAB 4: SETTINGS
+  // =========================================================================
+  window.onBrightnessSlider = (val) => {
+    const v = parseInt(val, 10);
+    const pct = Math.round((v / 255) * 100);
+    document.getElementById('brightVal').textContent = `${v} (${pct}%)`;
+    clearTimeout(brightDebounce);
+    brightDebounce = setTimeout(() => {
+      writeBlePacket([0xC0, 0, v], `Brightness = ${v}`);
+    }, 250);
+  };
+
+  window.setBrightnessPreset = (v) => {
+    document.getElementById('brightSlider').value = v;
+    const pct = Math.round((v / 255) * 100);
+    document.getElementById('brightVal').textContent = `${v} (${pct}%)`;
+    clearTimeout(brightDebounce);
+    writeBlePacket([0xC0, 0, v], `Brightness = ${v}`);
+  };
+
+  window.sendSetting = (settingId, val, label) => {
+    writeBlePacket([0xC0, settingId, val], `${label} = ${val ? 'ON' : 'OFF'}`);
+  };
+
+  // =========================================================================
+  // 11. INIT
+  // =========================================================================
+  window.onload = () => {
+    if (!navigator.bluetooth) {
+      document.getElementById('bleWarningBanner').classList.remove('hidden');
+    }
+    renderCategoryPills();
+    renderEffects();
+    renderGames();
+    updateCharCounter();
+    startLiveClock();
+  };
+})();
+</script>
+</body>
+</html>
